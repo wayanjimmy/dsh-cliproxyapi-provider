@@ -21,7 +21,10 @@ window.__ModuleLoader__.load({
     const PROFILE_SYNC_HEADER = 'x-dsh-provider-cpa-sync'
     const PROFILE_SYNC_TIMEOUT_MS = 30000
     const PLACEHOLDER_AUTHORIZATION = 'Bearer dsh-cliproxyapi-no-key'
-    const SETTINGS_SLOT = 'settings.plugins.tab'
+    // DSH 0.2.2-rc.3 removed the Built-in plugins section and its
+    // settings.plugins.tab slot. A settings.section page renders in Settings
+    // and, through settings.section.view, on this bundle's Plugins page.
+    const SETTINGS_SLOT = 'settings.section'
     const SETTINGS_TAB_ID = 'cliproxyapi'
     const SETTINGS_LOCALE_NS = 'settings.cliProxyApi'
     const inject = [

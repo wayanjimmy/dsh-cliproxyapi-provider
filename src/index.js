@@ -1,6 +1,6 @@
 import z from '@deepseek-ai/schemastery'
-import { credentialRef } from '@deepseek-ai/dsh-credentials'
-import { assertUsableApiKey, attributionHeaders } from '@deepseek-ai/dsh-llm'
+import * as dshCredentials from '@deepseek-ai/dsh-credentials'
+import * as dshLlm from '@deepseek-ai/dsh-llm'
 import { Config as PiAiConfig } from '@deepseek-ai/dsh-llm-pi-ai'
 import { deepEqualJson } from '@deepseek-ai/dsh-util-values'
 import { catalogURL, readCodexCatalog } from './catalog.js'
@@ -10,7 +10,7 @@ const DISCOVERY_HANDOFF_TTL_MS = 60000
 const MAX_DISCOVERY_HANDOFFS = 8
 const DISCOVERY_NS = 'llm-cliproxyapi'
 const PI_NS = 'llm-pi-ai'
-const API_KEY_REF = credentialRef('DSH_CLIPROXY_API_KEY')
+const API_KEY_REF = dshCredentials.credentialRef('DSH_CLIPROXY_API_KEY')
 const PROVIDER = 'CLIProxyAPI'
 
 export const PROFILE_SYNC_HEADER = 'x-dsh-provider-cpa-sync'
@@ -93,12 +93,28 @@ function profileHeadersOf(profileHeaders, configuredHeaders, hasApiKey) {
   return headers
 }
 
+/**
+ * Normalize one supplied API key. DSH removed dsh-llm's assertUsableApiKey in
+ * favor of dsh-credentials' normalizeApiKey (upgrade guide v0.2.2-rc.3);
+ * releases predating that export still answer the old helper, read through the
+ * namespace so a missing export is undefined rather than a link error.
+ */
+function usableApiKey(raw) {
+  const normalize = dshCredentials.normalizeApiKey
+  if (typeof normalize !== 'function') return dshLlm.assertUsableApiKey(raw, 'llm-cliproxyapi', API_KEY_REF)
+  const checked = normalize(raw)
+  if (checked.ok) return checked.value
+  throw new Error(checked.reason === 'empty'
+    ? 'The CLIProxyAPI API key is blank; clear it to connect without authentication'
+    : 'The CLIProxyAPI API key contains characters no HTTP header can carry; paste the raw key only')
+}
+
 async function optionalApiKey(ctx, supplied) {
   const raw = supplied === undefined
     ? (await ctx.credentials.resolve(API_KEY_REF))?.value
     : supplied
   if (raw === undefined || raw.length === 0) return undefined
-  return assertUsableApiKey(raw, 'llm-cliproxyapi', API_KEY_REF)
+  return usableApiKey(raw)
 }
 
 function timedSignal(parent, timeoutMs) {
@@ -163,7 +179,7 @@ async function discoverCatalog(ctx, options, suppliedApiKey, parentSignal) {
           accept: 'application/json',
           ...options.headers,
           ...(apiKey ? { authorization: 'Bearer ' + apiKey } : {}),
-          ...attributionHeaders(),
+          ...dshLlm.attributionHeaders(),
         },
       })
     } catch (error) {
